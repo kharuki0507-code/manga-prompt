@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>4コマ漫画プロンプトジェネレーター</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #fdf6ec;
+      min-height: 100vh;
+      padding: 20px 16px 40px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    header h1 {
+      font-size: 1.3rem;
+      color: #5a3e28;
+      margin-bottom: 4px;
+    }
+    header p {
+      font-size: 0.82rem;
+      color: #9a7a60;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #5a3e28;
+      margin-bottom: 8px;
+    }
+
+    textarea {
+      width: 100%;
+      border: 1.5px solid #e0cfc0;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: vertical;
+      min-height: 120px;
+      color: #333;
+      line-height: 1.6;
+      transition: border-color 0.2s;
+    }
+    textarea:focus {
+      outline: none;
+      border-color: #f0a050;
+    }
+
+    .char-hint {
+      font-size: 0.75rem;
+      color: #b09080;
+      margin-top: 6px;
+    }
+
+    /* キャラクター設定 */
+    .char-section summary {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #5a3e28;
+      cursor: pointer;
+      padding: 4px 0;
+    }
+    .char-fields {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .char-fields input {
+      width: 100%;
+      border: 1.5px solid #e0cfc0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .char-fields input:focus {
+      outline: none;
+      border-color: #f0a050;
+    }
+    .char-fields .field-label {
+      font-size: 0.75rem;
+      color: #9a7a60;
+      margin-bottom: 3px;
+    }
+
+    /* ボタン */
+    .btn-generate {
+      width: 100%;
+      background: linear-gradient(135deg, #f0a050, #e07030);
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 16px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.05em;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn-generate:active { transform: scale(0.98); }
+    .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ローディング */
+    .loading {
+      display: none;
+      text-align: center;
+      padding: 20px;
+      color: #9a7a60;
+      font-size: 0.9rem;
+    }
+    .spinner {
+      display: inline-block;
+      width: 24px; height: 24px;
+      border: 3px solid #e0cfc0;
+      border-top-color: #f0a050;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 結果 */
+    .result-card {
+      display: none;
+      background: #fff;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    .result-card h2 {
+      font-size: 0.9rem;
+      color: #5a3e28;
+      margin-bottom: 12px;
+    }
+    .result-text {
+      background: #fdf6ec;
+      border: 1.5px solid #e0cfc0;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.85rem;
+      line-height: 1.7;
+      color: #444;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .btn-copy {
+      width: 100%;
+      margin-top: 12px;
+      background: #5a3e28;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .btn-copy:active { opacity: 0.8; }
+    .copy-done {
+      background: #4caf50 !important;
+    }
+
+    .step-hint {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #b09080;
+      margin-top: 4px;
+    }
+
+    .error-msg {
+      background: #fff0f0;
+      border: 1.5px solid #ffaaaa;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.85rem;
+      color: #c00;
+      display: none;
+      margin-top: 12px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>📖 4コマプロンプト作成</h1>
+  <p>ざっくりした内容を入力するだけ</p>
+</header>
+
+<!-- ① テーマ入力 -->
+<div class="card">
+  <label for="theme">📝 ざっくりした内容</label>
+  <textarea id="theme" placeholder="例）
+彼女が編み物をしながら寝てしまう。
+起きると網目がずれていてやり直し。
+また寝るを繰り返す日常。"></textarea>
+  <div class="char-hint">思いついたまま書いてOK。オチはClaudeが考えます。</div>
+</div>
+
+<!-- ② キャラ設定（折りたたみ） -->
+<div class="card">
+  <details class="char-section">
+    <summary>👫 キャラクター設定（任意）</summary>
+    <div class="char-fields">
+      <div>
+        <div class="field-label">彼氏の外見</div>
+        <input id="char_bf" type="text"
+          value="ダークブラウンの短髪、グレーのパーカー、明るい笑顔"
+          placeholder="例）黒髪短髪、白いパーカー">
+      </div>
+      <div>
+        <div class="field-label">彼女の外見</div>
+        <input id="char_gf" type="text"
+          value="ダークブラウンのロングヘア、ネイビーのパーカー、おっとりした表情"
+          placeholder="例）茶色のロング、ピンクのセーター">
+      </div>
+    </div>
+  </details>
+</div>
+
+<!-- ③ 生成ボタン -->
+<button class="btn-generate" id="btnGenerate" onclick="generatePrompt()">
+  ✨ Gemini用プロンプトを生成
+</button>
+
+<!-- ローディング -->
+<div class="loading" id="loading">
+  <div class="spinner"></div><br>生成中…
+</div>
+
+<!-- エラー -->
+<div class="error-msg" id="errorMsg"></div>
+
+<!-- 結果 -->
+<div class="result-card" id="resultCard">
+  <h2>📋 生成されたプロンプト</h2>
+  <div class="result-text" id="resultText"></div>
+  <button class="btn-copy" id="btnCopy" onclick="copyPrompt()">
+    📋 コピーする
+  </button>
+  <div class="step-hint">↑ コピーしてGeminiに貼り付けてください</div>
+</div>
+
+<script>
+// ──────────────────────────────
+// Gemini API キー（テキスト生成のみ・無料枠）
+// ──────────────────────────────
+const GEMINI_API_KEY = "AIzaSyBX7mVCBdDdu6Sbfa_VHX92SPaJDpgSgME";
+
+async function generatePrompt() {
+  const theme  = document.getElementById("theme").value.trim();
+  const charBf = document.getElementById("char_bf").value.trim();
+  const charGf = document.getElementById("char_gf").value.trim();
+
+  if (!theme) {
+    alert("内容を入力してください");
+    return;
+  }
+
+  // UI
+  document.getElementById("btnGenerate").disabled = true;
+  document.getElementById("loading").style.display = "block";
+  document.getElementById("resultCard").style.display = "none";
+  document.getElementById("errorMsg").style.display = "none";
+
+  const systemPrompt = `
+あなたはカップルの日常4コマ漫画のプロンプトライターです。
+ユーザーのざっくりしたアイデアを元に、Geminiに渡す4コマ漫画生成プロンプトを日本語で作成してください。
+
+【出力するプロンプトの構成】
+1. キャラクター固定設定（外見を毎回明記）
+2. 4コマの内容（起承転結。4コマ目は必ずオチ）
+3. 各コマのセリフ・吹き出し指定
+4. スタイル指定（ちびキャラ・水彩・パステル）
+
+【キャラクター情報】
+- 彼氏：${charBf}
+- 彼女：${charGf}
+
+出力はそのままGeminiに貼れる形式にしてください。マークダウンなし、プロンプト本文のみ。
+`;
+
+  const userMessage = `以下のアイデアで4コマ漫画プロンプトを作ってください。\n\n${theme}`;
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_API_KEY}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userMessage }] }],
+          generationConfig: { temperature: 0.8, maxOutputTokens: 1500 }
+        })
+      }
+    );
+
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `HTTP ${res.status}`);
+    }
+
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+    if (!text) throw new Error("レスポンスが空でした");
+
+    document.getElementById("resultText").textContent = text;
+    document.getElementById("resultCard").style.display = "block";
+    document.getElementById("resultCard").scrollIntoView({ behavior: "smooth" });
+
+  } catch (e) {
+    const errEl = document.getElementById("errorMsg");
+    errEl.textContent = "エラー: " + e.message;
+    errEl.style.display = "block";
+  } finally {
+    document.getElementById("btnGenerate").disabled = false;
+    document.getElementById("loading").style.display = "none";
+  }
+}
+
+function copyPrompt() {
+  const text = document.getElementById("resultText").textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById("btnCopy");
+    btn.textContent = "✅ コピーしました！";
+    btn.classList.add("copy-done");
+    setTimeout(() => {
+      btn.textContent = "📋 コピーする";
+      btn.classList.remove("copy-done");
+    }, 2000);
+  });
+}
+</script>
+</body>
+</html>
